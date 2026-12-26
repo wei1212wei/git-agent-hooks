@@ -1,0 +1,53 @@
+#!/usr/bin/env node
+// Native Git pre-commit hook (Zero dependencies, works on macOS, Linux & Windows Git)
+
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import { auditStagedFiles } from '../src/guard.mjs';
+
+function git(args) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+}
+
+const namesRaw = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR']);
+const paths = namesRaw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+
+if (paths.length === 0) {
+  process.exit(0);
+}
+
+const stagedFiles = paths.map((relPath) => {
+  let bytes = 0;
+  try {
+    bytes = fs.statSync(relPath).size;
+  } catch {
+    bytes = 0;
+  }
+
+  let addedLines = [];
+  try {
+    const diff = git(['diff', '--cached', '-U0', '--', relPath]);
+    addedLines = diff
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith('+') && !l.startsWith('+++'))
+      .map((l) => l.slice(1));
+  } catch {
+    addedLines = [];
+  }
+
+  return { path: relPath, bytes, addedLines };
+});
+
+const maxKb = Number(process.env.GIT_GUARD_MAX_KB) || 500;
+const report = auditStagedFiles(stagedFiles, { maxKb });
+
+if (!report.ok) {
+  console.error('\n[git-agent-hooks] pre-commit BLOCKED:');
+  for (const v of report.violations) {
+    console.error(`  ✗ [${v.code}] ${v.detail}`);
+  }
+  console.error('\nFix the issue above and re-stage before committing.\n');
+  process.exit(1);
+}
+
+process.exit(0);
