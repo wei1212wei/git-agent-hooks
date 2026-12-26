@@ -1,0 +1,14 @@
+{
+  "name": "git-agent-hooks",
+  "version": "1.0.0",
+  "description": "Zero-dependency native Git pre-commit & pre-push guardrails for Claude Code, Cursor, Codex, and human terminals (zero Husky, zero npm deps).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "install-hooks": "node scripts/install.mjs",
+    "test": "node --test test/hooks.test.mjs"
+  }
+}
