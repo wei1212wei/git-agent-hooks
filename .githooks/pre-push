@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+// Native Git pre-push hook (Zero dependencies, blocks direct pushes to main/master/production)
+
+import fs from 'node:fs';
+import { auditPrePushRefs } from '../src/guard.mjs';
+
+let stdinText = '';
+try {
+  stdinText = fs.readFileSync(0, 'utf8');
+} catch {
+  stdinText = '';
+}
+
+const allowMainPush = process.env.ALLOW_MAIN_PUSH === '1';
+const report = auditPrePushRefs(stdinText, { allowMainPush });
+
+if (!report.ok) {
+  console.error('\n[git-agent-hooks] pre-push BLOCKED:');
+  for (const v of report.violations) {
+    console.error(`  ✗ [${v.code}] ${v.detail}`);
+  }
+  console.error('');
+  process.exit(1);
+}
+
+process.exit(0);
